@@ -1,0 +1,15 @@
+*.log
+*.png
+*.dex
+*.zip
+*.aar
+*.apk
+local.properties
+.gradle/
+build/
+backups/
+builds/
+decompiled/
+original_apk/
+repack/
+wechat_pay*.php

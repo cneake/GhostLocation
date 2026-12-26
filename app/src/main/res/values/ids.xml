@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- drawer_menu.xml items (left drawer, core features only) -->
+    <item name="nav_gps" type="id" />
+    <item name="nav_basestation" type="id" />
+    <item name="nav_wifi" type="id" />
+    <item name="nav_vip" type="id" />
+    <item name="nav_settings" type="id" />
+    <item name="nav_mode" type="id" />
+    <item name="nav_appearance" type="id" />
+    <item name="nav_alarm" type="id" />
+</resources>

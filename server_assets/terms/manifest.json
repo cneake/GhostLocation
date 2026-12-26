@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "base": "https://agent.eake.cn/wp-content/terms/",
+  "items": [
+    { "key": "user_agreement",   "title": "用户协议" },
+    { "key": "privacy",          "title": "隐私政策" },
+    { "key": "membership",       "title": "会员服务条款" },
+    { "key": "disclaimer",       "title": "免责声明" },
+    { "key": "acceptable_use",   "title": "合法使用规范" },
+    { "key": "announcement",     "title": "系统公告" },
+    { "key": "changelog",        "title": "更新日志" },
+    { "key": "about",            "title": "关于我们" }
+  ]
+}

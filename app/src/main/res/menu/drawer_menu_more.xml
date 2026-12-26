@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <group android:id="@+id/group_official_notice">
+        <item
+            android:id="@+id/nav_terms_announcement"
+            android:icon="@drawable/ic_menu_announcement"
+            android:title="系统公告" />
+        <item
+            android:id="@+id/nav_terms_changelog"
+            android:icon="@drawable/ic_menu_terms"
+            android:title="更新日志" />
+        <item
+            android:id="@+id/nav_terms_about"
+            android:icon="@drawable/ic_menu_terms"
+            android:title="关于我们" />
+    </group>
+
+    <group android:id="@+id/group_official_terms">
+        <item
+            android:id="@+id/nav_terms_user_agreement"
+            android:icon="@drawable/ic_menu_terms"
+            android:title="用户协议" />
+        <item
+            android:id="@+id/nav_terms_privacy"
+            android:icon="@drawable/ic_menu_terms"
+            android:title="隐私政策" />
+        <item
+            android:id="@+id/nav_terms_membership"
+            android:icon="@drawable/ic_menu_terms"
+            android:title="会员服务条款" />
+        <item
+            android:id="@+id/nav_terms_disclaimer"
+            android:icon="@drawable/ic_menu_terms"
+            android:title="免责声明" />
+        <item
+            android:id="@+id/nav_terms_acceptable"
+            android:icon="@drawable/ic_menu_terms"
+            android:title="合法使用规范" />
+    </group>
+
+</menu>

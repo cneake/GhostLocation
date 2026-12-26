@@ -1,0 +1,1094 @@
+package com.ghostlocation
+
+
+import android.Manifest
+import androidx.appcompat.app.AlertDialog
+import android.content.*
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.Uri
+import android.telephony.TelephonyManager
+import android.net.wifi.WifiManager
+import android.net.wifi.ScanResult
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import com.google.android.material.navigation.NavigationView
+import kotlinx.coroutines.*
+import com.ghostlocation.R.*
+import com.ghostlocation.R.id.*
+import com.ghostlocation.R.layout.*
+import com.ghostlocation.R.style.*
+
+@Suppress("UNUSED_PARAMETER", "MemberVisibilityCanBePrivate")
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val PREF_THEME = "user_theme"
+        private const val TAG = "MainActivity"
+        const val THEME_CYAN = "cyan"
+        const val THEME_ORANGE = "orange"
+        const val THEME_PINK = "pink"
+        const val THEME_PURPLE = "purple"
+        const val REQUEST_OPEN_DOCUMENT = 1001
+        const val REQUEST_MAP_PICKER = 1002
+        const val REQUEST_PERMISSIONS = 1003
+        const val REQUEST_CELL = 1004
+    }
+
+    // === 状态变量 ===
+    private var currentMode: String = "noroot"
+    private var isSimulating: Boolean = false
+    private var pendingImportFilePath: String? = null
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var importDialog: AlertDialog? = null
+
+    // === UI 控件 ===
+    private lateinit var btnModeNoRoot: TextView
+    private lateinit var btnModeRoot: TextView
+    private lateinit var btnToggleSimulation: Button
+    private lateinit var tvEmptyHistory: TextView
+    private lateinit var historyList: android.widget.LinearLayout
+    private lateinit var navView: NavigationView
+    private lateinit var drawerLayout: androidx.drawerlayout.widget.DrawerLayout
+    private lateinit var btnMenu: ImageView
+    private lateinit var btnSettings: ImageView
+    private lateinit var navViewMore: NavigationView
+
+    // === BroadcastReceiver ===
+    private val mockErrorReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val error = intent?.getStringExtra("error") ?: return
+
+        }
+    }
+
+    // ════ 生命周期 ════
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(layout.activity_main)
+        UserManager.init(this)
+        NativeInjector.init(this)
+        initViews()
+        if (SetupWizard.needsSetup(this)) {
+            SetupWizard.startWizard(this) { refreshAll() }
+        } else {
+            refreshAll()
+        }
+        checkAnnouncements()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode == RESULT_OK) {
+            when (requestCode) {
+                REQUEST_OPEN_DOCUMENT -> {
+                    data?.data?.let { uri -> handleSelectedImportFile(uri) }
+                }
+                REQUEST_MAP_PICKER -> {
+                    data?.let { intent ->
+                        val lat = intent.getDoubleExtra("extra_lat", 0.0)
+                        val lng = intent.getDoubleExtra("extra_lng", 0.0)
+                        val addr = intent.getStringExtra("extra_addr") ?: ""
+                        if (lat != 0.0 && lng != 0.0) {
+                            val name = addr.ifEmpty { "地图位置" }
+                            val result = LocationStorage.addLocation(this, name, addr, lat, lng, isPaid = PaymentManager.isPaidLocal(this))
+                            if (result != null) {
+                                LocationStorage.setCurrentLocation(this, result.id)
+
+                                renderHistoryList()
+                                refreshAll()
+                            } else {
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_PERMISSIONS) {
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+                checkServiceStatus()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkPaidStatus()
+        refreshAll()
+        updateNavHeader()
+        // registerReceiver 按 SDK 版本
+        try {
+            val filter = IntentFilter("com.ghostlocation.MOCK_ERROR")
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                try {
+                    val flag = Class.forName("android.content.Context").getField("RECEIVER_NOT_EXPORTED").getInt(null)
+                    registerReceiver(mockErrorReceiver, filter, flag)
+                } catch (_: Exception) {
+                    registerReceiver(mockErrorReceiver, filter)
+                }
+            } else {
+                registerReceiver(mockErrorReceiver, filter)
+            }
+        } catch (_: Exception) { }
+        // 从 SharedPreferences 恢复模拟状态
+        val prefs = getSharedPreferences("location_config", Context.MODE_PRIVATE)
+        isSimulating = prefs.getBoolean("enabled", false)
+        checkServiceStatus()
+        checkAnnouncements()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try { unregisterReceiver(mockErrorReceiver) } catch (_: Exception) { }
+        mainScope.cancel()
+    }
+
+    // ════ 初始化 ════
+
+    private fun initViews() {
+        drawerLayout = findViewById(id.drawer_layout)
+        btnMenu = findViewById(id.btn_menu)
+        btnSettings = findViewById(id.btn_settings)
+        btnMenu.setOnClickListener { drawerLayout.openDrawer(android.view.Gravity.START) }
+        btnSettings.setOnClickListener { startActivity(Intent(this, FakeSettingsActivity::class.java)) }
+        btnToggleSimulation = findViewById(id.btn_toggle_simulation)
+        btnToggleSimulation.setOnClickListener { toggleSimulation() }
+        btnModeNoRoot = findViewById(id.btn_mode_noroot)
+        btnModeRoot = findViewById(id.btn_mode_root)
+        tvEmptyHistory = findViewById(id.tv_empty_history)
+        historyList = findViewById(id.history_list)
+        navView = findViewById(id.nav_view)
+
+        // 右侧快捷图标 - 点击事件
+        findViewById<ImageView>(id.btn_basestation)?.setOnClickListener { showCellTowerDialog() }
+        findViewById<ImageView>(id.btn_joystick)?.setOnClickListener { startJoystickService() }
+        findViewById<ImageView>(id.fab_add)?.setOnClickListener { showAddLocationMenu() }
+        findViewById<ImageView>(id.btn_search_history)?.setOnClickListener { showHistoryLocationsDialog() }
+        findViewById<View>(id.card_current_location)?.setOnClickListener {
+            val current = LocationStorage.getCurrentLocation(this)
+            if (current != null) showEditLocationDialog(current) else showAddLocationMenu()
+        }
+
+        syncModeUI()
+        renderHistoryList()
+        navViewMore = findViewById(id.nav_view_more)
+        setupNavigationDrawer()
+        setupMoreDrawer()
+    }
+
+    private fun setupNavigationDrawer() {
+        navView.setNavigationItemSelectedListener { item ->
+            when (item.itemId) {
+                id.nav_location_sim -> showAddLocationMenu()
+                id.nav_route_sim -> showAddLocationMenu()
+                id.nav_wifi_sim -> showWifiScanDialog()
+                id.nav_indep_sim -> showModeSwitchDialog()
+                id.nav_gps -> showAddLocationMenu()
+                id.nav_basestation -> showCellTowerDialog()
+                id.nav_wifi -> showWifiScanDialog()
+                id.nav_vip -> showVipCenterDialog()
+                id.nav_settings -> showThemeDialog()
+                id.nav_fake_settings -> startActivity(Intent(this, FakeSettingsActivity::class.java))
+                id.nav_more_settings -> startActivity(Intent(this, FakeSettingsActivity::class.java))
+                id.nav_share -> shareApp()
+                id.nav_feedback -> sendFeedback()
+                id.nav_faq -> showFaqDialog()
+                id.nav_report -> showReportDialog()
+                id.nav_terms -> showTermsDialog()
+                id.nav_privacy -> showPrivacyDialog()
+                id.nav_user_agreement -> showTermsDialog()
+                id.nav_security -> showSecurityDialog()
+                id.nav_mode -> showModeSwitchDialog()
+            }
+            true
+        }
+    }
+
+    private fun setupMoreDrawer() {
+        navViewMore.setNavigationItemSelectedListener { item ->
+            when (item.itemId) {
+                id.nav_more_settings -> startActivity(Intent(this, FakeSettingsActivity::class.java))
+                id.nav_more_share -> shareApp()
+                id.nav_more_feedback -> sendFeedback()
+                id.nav_more_report -> showReportDialog()
+                id.nav_more_faq -> showFaqDialog()
+                id.nav_more_terms -> showTermsDialog()
+                id.nav_more_privacy -> showPrivacyDialog()
+                id.nav_more_user_agreement -> showTermsDialog()
+                id.nav_more_security -> showSecurityDialog()
+            }
+            drawerLayout.closeDrawer(android.view.Gravity.END)
+            true
+        }
+    }
+
+    // ════ 业务方法 ════
+
+    private fun renderHistoryList() {
+        val locations = LocationStorage.getAllLocations(this)
+        historyList.removeAllViews()
+        if (locations.isEmpty()) {
+            tvEmptyHistory.visibility = View.VISIBLE
+        } else {
+            tvEmptyHistory.visibility = View.GONE
+            locations.take(20).forEach { loc ->
+                val itemView = layoutInflater.inflate(layout.item_history_location, historyList, false)
+                itemView.findViewById<TextView>(id.tv_name)?.text = loc.name
+                itemView.findViewById<TextView>(id.tv_address)?.text = loc.address
+                itemView.findViewById<TextView>(id.tv_coords)?.text = String.format("%.6f, %.6f", loc.latitude, loc.longitude)
+                itemView.setOnClickListener {
+                    LocationStorage.setCurrentLocation(this, loc.id)
+
+                    refreshAll()
+                }
+                itemView.setOnLongClickListener { showEditLocationDialog(loc); true }
+                historyList.addView(itemView)
+            }
+        }
+    }
+
+    private fun syncModeUI() {
+        val isNoRoot = currentMode == "noroot"
+        btnModeNoRoot.alpha = if (isNoRoot) 1f else 0.5f
+        btnModeRoot.alpha = if (isNoRoot) 0.5f else 1f
+        updateFeatureAccess()
+    }
+
+    private fun startJoystickService() {
+        // JoystickService 是悬浮窗 Service，需 SYSTEM_ALERT_WINDOW 权限
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } catch (_: Exception) { }
+            return
+        }
+        try {
+            startService(Intent(this, JoystickService::class.java))
+
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun toggleSimulation() {
+        // 从 SharedPreferences 读取当前状态，决定是启动还是停止
+        val prefs = getSharedPreferences("location_config", Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean("enabled", false)
+        if (enabled) {
+            stopSimulation()
+        } else {
+            startSimulation()
+        }
+    }
+
+    private fun startSimulation() {
+        isSimulating = true
+        getSharedPreferences("location_config", Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", true).apply()
+        btnToggleSimulation.text = "停止模拟"
+
+    }
+
+    private fun stopSimulation() {
+        isSimulating = false
+        getSharedPreferences("location_config", Context.MODE_PRIVATE)
+            .edit().putBoolean("enabled", false).apply()
+        btnToggleSimulation.text = "开启模拟"
+
+    }
+
+    private fun refreshAll() {
+        checkServiceStatus()
+        syncModeUI()
+        renderHistoryList()
+        updateCurrentLocationCard()
+        updateFeatureAccess()
+    }
+
+    private fun updateCurrentLocationCard() {
+        val cur = LocationStorage.getCurrentLocation(this)
+        if (cur != null) {
+            findViewById<TextView>(id.tv_current_name)?.text = cur.name
+            findViewById<TextView>(id.tv_current_address)?.text = if (cur.address.isNotBlank()) cur.address else "已保存位置"
+            findViewById<TextView>(id.tv_current_coords)?.text = String.format("经纬度: %.6f, %.6f", cur.latitude, cur.longitude)
+        } else {
+            findViewById<TextView>(id.tv_current_name)?.text = "未设置位置"
+            findViewById<TextView>(id.tv_current_address)?.text = "点击右下角 + 添加位置"
+            findViewById<TextView>(id.tv_current_coords)?.text = "经纬度: --"
+        }
+    }
+
+    private fun applyTheme(theme: String) {
+        getSharedPreferences("theme", Context.MODE_PRIVATE).edit().putString(PREF_THEME, theme).apply()
+    }
+
+    private fun updateFeatureAccess() {
+        // View 分组三项对所有用户可见
+    }
+
+    private fun applyPaidTheme() {
+        applyTheme(THEME_ORANGE)
+    }
+
+    private fun shareApp() {
+        val refCode = UserManager.getUserInfo()?.userId?.toString() ?: "guest"
+        val shareUrl = "https://agent.eake.cn/?ref=$refCode"
+        val shareText = "推荐你使用 GhostLocation，位置模拟神器！$shareUrl"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+        startActivity(Intent.createChooser(intent, "分享应用"))
+    }
+
+    private fun showAddLocationMenu() {
+        val items = arrayOf("地图选点", "GPS坐标", "手动输入", "导入文件")
+        AlertDialog.Builder(this)
+            .setTitle("添加位置")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> openMapPicker()
+                    1 -> showGpsLocationDialog()
+                    2 -> showManualInputDialog()
+                    3 -> showImportDialog()
+                }
+            }
+    }
+
+    private fun openMapPicker() {
+        val intent = Intent(this, MapPickerActivity::class.java)
+        startActivityForResult(intent, REQUEST_MAP_PICKER)
+    }
+
+    private fun showModeSwitchDialog() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("切换模式")
+            .setPositiveButton("NoRoot模式") { _, _ -> currentMode = "noroot"; syncModeUI() }
+            .setNegativeButton("Root模式") { _, _ -> currentMode = "root"; syncModeUI() }
+            .setNeutralButton("取消", null)
+            .create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showReportDialog() {
+        val view = layoutInflater.inflate(layout.dialog_report, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<View>(id.btn_report_cancel)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_report_submit)?.setOnClickListener {
+
+            dialog.dismiss()
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showSecurityDialog() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("安全提示")
+            .setMessage("请勿用于非法用途，违规使用后果自负")
+            .setPositiveButton("我知道了", null)
+            .create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showPrivacyDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("隐私政策")
+            .setMessage("隐私政策内容请查看完整文档")
+            .setPositiveButton("确定", null)
+            .let { val d = it.create(); DialogStyleHelper.styleDialog(d); d }.show()
+
+    }
+
+    private fun showTermsDialog() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("用户协议")
+            .setMessage("用户协议内容请查看完整文档")
+            .setPositiveButton("确定", null)
+            .create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showFaqDialog() {
+        val faqs = arrayOf(
+            "Q1: 如何开始模拟位置？",
+            "Q2: 为什么模拟不生效？",
+            "Q3: 如何购买VIP会员？",
+            "Q4: 支持哪些App？"
+        )
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("常见问题")
+            .setItems(faqs, null)
+            .setPositiveButton("确定", null)
+            .create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showAboutDialog() {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("关于我们")
+            .setMessage("GhostLocation v1.0.0\n\n感谢使用虚拟定位应用")
+            .setPositiveButton("确定", null)
+            .create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showCollectDialog() {
+        val items = arrayOf("基站定位", "WiFi定位", "GPS定位")
+        AlertDialog.Builder(this)
+            .setTitle("采集位置")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showCellTowerDialog()
+                    1 -> showWifiScanDialog()
+                    2 -> showGpsLocationDialog()
+                }
+            }.let { val d = it.create(); DialogStyleHelper.styleDialog(d); d }.show()
+    }
+
+    private fun showAppMenu() {
+        val items = arrayOf("使用手册", "常见问题", "隐私政策", "用户协议", "关于我们")
+        AlertDialog.Builder(this)
+            .setTitle("更多选项")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showManualInputDialog()
+                    1 -> showFaqDialog()
+                    2 -> showPrivacyDialog()
+                    3 -> showTermsDialog()
+                    4 -> showAboutDialog()
+                }
+            }.let { val d = it.create(); DialogStyleHelper.styleDialog(d); d }.show()
+    }
+
+    private fun checkServiceStatus() {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val isEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+        if (!isEnabled) {
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("提示")
+                .setMessage("请开启位置服务以使用本应用")
+                .setPositiveButton("去设置") { _, _ -> startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                .setNegativeButton("取消", null)
+                .create()
+            DialogStyleHelper.styleDialog(dialog)
+            dialog.show()
+        }
+    }
+
+    private fun checkAndRequestPermissions() {
+        val perms = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), REQUEST_PERMISSIONS)
+        }
+    }
+
+    private fun refreshStatus() {
+        updateFeatureAccess()
+    }
+
+    private fun checkAnnouncements() {
+        AnnouncementManager.checkAnnouncements(this, false) { ann ->
+            if (ann != null) {
+                showAnnouncementDialog(ann)
+            }
+        }
+    }
+
+    private fun checkPaidStatus() {
+        mainScope.launch {
+            try {
+                val isPaid = PaymentManager.checkPaid(this@MainActivity)
+                withContext(Dispatchers.Main) {
+                    if (isPaid) applyPaidTheme()
+                    updateFeatureAccess()
+                }
+            } catch (e: Exception) { e.printStackTrace() }
+        }
+    }
+
+    private fun fetchGpsLocation(view: View, dialog: AlertDialog) {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            checkAndRequestPermissions()
+            return
+        }
+        val progress = dialog.findViewById<ProgressBar>(id.progress_gps)
+        val tvStatus = dialog.findViewById<TextView>(id.tv_gps_status)
+        val tvCoords = dialog.findViewById<TextView>(id.tv_gps_coords)
+        progress?.visibility = View.VISIBLE
+        tvStatus?.text = "定位中..."
+        mainScope.launch {
+            try {
+                val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                val loc = withContext(Dispatchers.IO) {
+                    lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                        ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                }
+                withContext(Dispatchers.Main) {
+                    progress?.visibility = View.GONE
+                    if (loc != null) {
+                        tvStatus?.text = "定位成功"
+                        tvCoords?.text = String.format("%.6f, %.6f", loc.latitude, loc.longitude)
+                        view.findViewById<View>(id.card_gps_info)?.visibility = View.VISIBLE
+                        val acc = view.findViewById<TextView>(id.tv_gps_accuracy)
+                        acc?.text = String.format("精度: %.0f m", loc.accuracy)
+                        val time = view.findViewById<TextView>(id.tv_gps_time)
+                        time?.text = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(loc.time))
+                    } else {
+                        tvStatus?.text = "定位失败，请检查GPS"
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    progress?.visibility = View.GONE
+                    tvStatus?.text = "定位异常"
+                }
+            }
+        }
+    }
+
+    private fun submitReportToServer(type: String, content: String, contact: String) {
+        mainScope.launch { try { } catch (e: Exception) { e.printStackTrace() } }
+    }
+
+    private fun recordShare(userId: String, shareUrl: String) {}
+
+    private fun submitFeedbackToWordPress(category: String, content: String, contact: String) {
+        mainScope.launch { try { } catch (e: Exception) { e.printStackTrace() } }
+    }
+
+    private fun updateNavHeader() {}
+
+    // ════ 登录注册 ════
+
+    private fun showLoginDialog(mustLogin: Boolean = false, onSuccess: (() -> Unit)? = null) {
+        val view = layoutInflater.inflate(layout.dialog_login, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<View>(id.btn_close)?.setOnClickListener {
+            if (mustLogin) {
+            } else {
+                dialog.dismiss()
+            }
+        }
+        view.findViewById<View>(id.btn_login)?.setOnClickListener {
+            val username = view.findViewById<EditText>(id.et_username)?.text?.toString()?.trim() ?: ""
+            val password = view.findViewById<EditText>(id.et_password)?.text?.toString() ?: ""
+            if (username.isEmpty() || password.isEmpty()) {
+
+                return@setOnClickListener
+            }
+            mainScope.launch {
+                val result = UserManager.login(this@MainActivity, username, password)
+                withContext(Dispatchers.Main) {
+                    result.onSuccess {
+
+                        updateFeatureAccess()
+                        dialog.dismiss()
+                        onSuccess?.invoke()
+                    }.onFailure {
+
+                    }
+                }
+            }
+        }
+        view.findViewById<View>(id.tv_register)?.setOnClickListener {
+            dialog.dismiss()
+            showRegisterDialog(mustLogin = mustLogin, onSuccess = onSuccess)
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showRegisterDialog(mustLogin: Boolean = false, onSuccess: (() -> Unit)? = null) {
+        val view = layoutInflater.inflate(layout.dialog_register, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<View>(id.btn_close)?.setOnClickListener {
+            if (mustLogin) {
+            } else {
+                dialog.dismiss()
+            }
+        }
+        view.findViewById<View>(id.btn_register)?.setOnClickListener {
+            val username = view.findViewById<EditText>(id.et_username)?.text?.toString()?.trim() ?: ""
+            val password = view.findViewById<EditText>(id.et_password)?.text?.toString() ?: ""
+            val password2 = view.findViewById<EditText>(id.et_password2)?.text?.toString() ?: ""
+            if (username.isEmpty() || password.isEmpty()) {
+
+                return@setOnClickListener
+            }
+            if (password != password2) {
+                return@setOnClickListener
+            }
+            mainScope.launch {
+                val result = UserManager.register(this@MainActivity, username, password)
+                withContext(Dispatchers.Main) {
+                    result.onSuccess {
+
+                        dialog.dismiss()
+                        showLoginDialog(mustLogin = mustLogin, onSuccess = onSuccess)
+                    }.onFailure {
+
+                    }
+                }
+            }
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    // ════ VIP ════
+
+    private fun showVipCenterDialog() {
+        val view = layoutInflater.inflate(layout.dialog_vip_center, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<View>(id.btn_close)?.setOnClickListener { dialog.dismiss() }
+        if (UserManager.isLoggedIn()) {
+            view.findViewById<View>(id.card_user_info)?.visibility = View.VISIBLE
+            view.findViewById<View>(id.tv_login_hint)?.visibility = View.GONE
+            view.findViewById<View>(id.btn_login)?.visibility = View.GONE
+            val info = UserManager.getUserInfo()
+            view.findViewById<TextView>(id.tv_username)?.text = info?.username ?: ""
+            view.findViewById<TextView>(id.tv_member_level)?.text = if (info?.isVip == true) "VIP会员" else "免费用户"
+        } else {
+            view.findViewById<View>(id.tv_login_hint)?.visibility = View.VISIBLE
+            view.findViewById<View>(id.btn_login)?.visibility = View.VISIBLE
+            view.findViewById<View>(id.btn_login)?.setOnClickListener { dialog.dismiss(); showLoginDialog() }
+        }
+        view.findViewById<View>(id.btn_pay)?.setOnClickListener {
+            dialog.dismiss()
+            startActivity(Intent(this, PayActivity::class.java))
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showUserInfo() {
+        val info = UserManager.getUserInfo()
+        val msg = "用户名: ${info?.username ?: "未登录"}\n会员: ${if (info?.isVip == true) "VIP" else "免费"}"
+        AlertDialog.Builder(this)
+            .setTitle("用户信息")
+            .setMessage(msg)
+            .setPositiveButton("确定", null)
+            .setNeutralButton("注销") { _, _ ->
+                UserManager.logout()
+
+                updateFeatureAccess()
+            }
+    }
+
+    // ════ 位置添加 ════
+
+    private fun showGpsLocationDialog() {
+        val view = layoutInflater.inflate(layout.dialog_gps_location, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<View>(id.btn_gps_close)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_gps_refresh)?.setOnClickListener { fetchGpsLocation(view, dialog) }
+        view.findViewById<View>(id.btn_copy_coords)?.setOnClickListener {
+            val coords = view.findViewById<TextView>(id.tv_gps_coords)?.text?.toString()
+            if (!coords.isNullOrEmpty()) {
+                val clip = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clip.setPrimaryClip(ClipData.newPlainText("坐标", coords))
+
+            }
+        }
+        view.findViewById<View>(id.btn_set_mock)?.setOnClickListener {
+            val coords = view.findViewById<TextView>(id.tv_gps_coords)?.text?.toString()
+            if (coords.isNullOrEmpty() || coords == "--") {
+
+                return@setOnClickListener
+            }
+            val parts = coords.split(",")
+            val lat = parts.getOrNull(0)?.trim()?.toDoubleOrNull()
+            val lng = parts.getOrNull(1)?.trim()?.toDoubleOrNull()
+            if (lat != null && lng != null) {
+                val addr = view.findViewById<TextView>(id.tv_gps_address)?.text?.toString() ?: ""
+                val result = LocationStorage.addLocation(this, "GPS位置", addr, lat, lng, isPaid = PaymentManager.isPaidLocal(this))
+                if (result != null) {
+                    LocationStorage.setCurrentLocation(this, result.id)
+
+                    dialog.dismiss()
+                    renderHistoryList()
+                    refreshAll()
+                } else {
+                }
+            } else {
+            }
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showManualInputDialog() {
+        val view = layoutInflater.inflate(layout.dialog_manual_input, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<View>(id.btn_manual_cancel)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_manual_confirm)?.setOnClickListener {
+            val name = view.findViewById<EditText>(id.et_name)?.text?.toString()?.trim() ?: ""
+            val lat = view.findViewById<EditText>(id.et_lat)?.text?.toString()?.toDoubleOrNull()
+            val lng = view.findViewById<EditText>(id.et_lng)?.text?.toString()?.toDoubleOrNull()
+            if (name.isNotBlank() && lat != null && lng != null) {
+                val result = LocationStorage.addLocation(this, name, "", lat, lng, isPaid = PaymentManager.isPaidLocal(this))
+                if (result != null) {
+                    LocationStorage.setCurrentLocation(this, result.id)
+
+                    dialog.dismiss()
+                    renderHistoryList()
+                    refreshAll()
+                } else {
+                }
+            } else {
+            }
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showHistoryLocationsDialog() {
+        val view = layoutInflater.inflate(layout.dialog_history_locations, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        val container = view.findViewById<LinearLayout>(id.list_locations)
+        view.findViewById<View>(id.btn_close)?.setOnClickListener { dialog.dismiss() }
+        val locations = LocationStorage.getAllLocations(this)
+        locations.forEach { loc ->
+            val itemView = layoutInflater.inflate(layout.item_history_location, container, false)
+            itemView.findViewById<TextView>(id.tv_name)?.text = loc.name
+            itemView.findViewById<TextView>(id.tv_address)?.text = loc.address
+            itemView.findViewById<TextView>(id.tv_coords)?.text = String.format("%.6f, %.6f", loc.latitude, loc.longitude)
+            itemView.setOnClickListener { dialog.dismiss() }
+            itemView.findViewById<View>(id.btn_delete)?.setOnClickListener {
+                LocationStorage.removeLocation(this, loc.id)
+                container.removeView(itemView)
+            }
+            container.addView(itemView)
+        }
+        if (locations.isEmpty()) {
+            view.findViewById<View>(id.layout_empty)?.visibility = View.VISIBLE
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showEditLocationDialog(loc: LocationStorage.SavedLocation) {
+        val view = layoutInflater.inflate(layout.dialog_manual_input, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<EditText>(id.et_name)?.setText(loc.name)
+        view.findViewById<EditText>(id.et_lat)?.setText(loc.latitude.toString())
+        view.findViewById<EditText>(id.et_lng)?.setText(loc.longitude.toString())
+        view.findViewById<View>(id.btn_manual_cancel)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_manual_confirm)?.setOnClickListener {
+            // 将其设为当前模拟目标
+            LocationStorage.setCurrentLocation(this, loc.id)
+
+            dialog.dismiss()
+            refreshAll()
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    // ════ 基站/WiFi ════
+
+    private fun showCellTowerDialog() {
+        val view = layoutInflater.inflate(layout.dialog_cell_tower, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        val tvStatus = view.findViewById<TextView>(id.tv_cell_status)
+        val progress = view.findViewById<ProgressBar>(id.progress_scan)
+        view.findViewById<View>(id.btn_cell_close)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_cell_refresh)?.setOnClickListener {
+            val container = view.findViewById<LinearLayout>(id.cell_list)
+            collectCellTower(container, tvStatus, progress)
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun showWifiScanDialog() {
+        val view = layoutInflater.inflate(layout.dialog_wifi_scan, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        val tvStatus = view.findViewById<TextView>(id.tv_wifi_status)
+        val progress = view.findViewById<ProgressBar>(id.progress_wifi)
+        val wifiList = view.findViewById<LinearLayout>(id.wifi_list)
+        view.findViewById<View>(id.btn_wifi_close)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_wifi_refresh)?.setOnClickListener {
+            collectWifi(wifiList, tvStatus, progress)
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun collectCellTower(container: LinearLayout, tvStatus: TextView?, progress: ProgressBar?) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_PHONE_STATE), REQUEST_CELL)
+
+            return
+        }
+        progress?.visibility = View.VISIBLE
+        tvStatus?.text = "采集基站信息..."
+        mainScope.launch(Dispatchers.IO) {
+            try {
+                val tm = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                val infos = tm.allCellInfo ?: emptyList<Any>()
+                val lines = mutableListOf<String>()
+                for (info in infos) {
+                    try {
+                        val ci = info.javaClass.getMethod("getCellIdentity").invoke(info)
+                        val mcc = ci?.javaClass?.getMethod("getMcc")?.invoke(ci)?.toString() ?: "?"
+                        val mnc = ci?.javaClass?.getMethod("getMnc")?.invoke(ci)?.toString() ?: "?"
+                        val lac = runCatching { ci?.javaClass?.getMethod("getLac")?.invoke(ci)?.toString() }.getOrDefault("?")
+                        val cid = runCatching { ci?.javaClass?.getMethod("getCid")?.invoke(ci)?.toString() }.getOrDefault("?")
+                        val tac = runCatching { ci?.javaClass?.getMethod("getTac")?.invoke(ci)?.toString() }.getOrDefault("?")
+                        val dbm = runCatching { info.javaClass.getMethod("getDbm").invoke(info)?.toString() }.getOrDefault("?")
+                        val type = info.javaClass.simpleName.replace("CellInfo", "")
+                        lines.add("$type MCC:$mcc MNC:$mnc LAC:$lac CID:$cid TAC:$tac ($dbm dBm)")
+                    } catch (_: Exception) { }
+                }
+                withContext(Dispatchers.Main) {
+                    progress?.visibility = View.GONE
+                    container.removeAllViews()
+                    if (lines.isEmpty()) {
+                        tvStatus?.text = "未读到基站"
+                        val tv = TextView(this@MainActivity).apply {
+                            text = "无基站数据（请插入 SIM 卡并开启数据连接）"
+                            setPadding(16, 8, 16, 8)
+                            setTextColor(resources.getColor(color.text_secondary, null))
+                        }
+                        container.addView(tv)
+                    } else {
+                        tvStatus?.text = "找到 ${lines.size} 个基站"
+                        lines.forEach { s ->
+                            val tv = TextView(this@MainActivity).apply {
+                                text = s
+                                setPadding(16, 8, 16, 8)
+                                setTextColor(resources.getColor(color.text_secondary, null))
+                            }
+                            container.addView(tv)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    progress?.visibility = View.GONE
+                    tvStatus?.text = "读取失败: ${e.message}"
+                }
+            }
+        }
+    }
+
+    private fun collectWifi(container: LinearLayout, tvStatus: TextView?, progress: ProgressBar?) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_WIFI_STATE) != PackageManager.PERMISSION_GRANTED) {
+
+            return
+        }
+        progress?.visibility = View.VISIBLE
+        tvStatus?.text = "扫描中..."
+        mainScope.launch {
+            try {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                wm.startScan()
+                delay(2000)
+                val results = wm.scanResults
+                withContext(Dispatchers.Main) {
+                    progress?.visibility = View.GONE
+                    container.removeAllViews()
+                    results.take(20).forEach { r: ScanResult ->
+                        val tv = TextView(this@MainActivity).apply {
+                            text = "${r.SSID}: ${r.level} dBm"
+                            setTextColor(resources.getColor(color.text_secondary, null))
+                            setPadding(16, 8, 16, 8)
+                        }
+                        container.addView(tv)
+                    }
+                    tvStatus?.text = "找到 ${results.size} 个WiFi"
+                }
+            } catch (e: Exception) { e.printStackTrace() }
+        }
+    }
+
+    // ════ 主题 ════
+
+    private fun showThemeDialog() {
+        val view = layoutInflater.inflate(layout.dialog_theme, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        view.findViewById<View>(id.theme_cyan)?.setOnClickListener { applyTheme(THEME_CYAN); dialog.dismiss() }
+        view.findViewById<View>(id.theme_orange)?.setOnClickListener {
+            if (PaymentManager.isPaidLocal(this)) {
+                applyTheme(THEME_ORANGE); dialog.dismiss()
+            } else {
+                showVipCenterDialog()
+            }
+        }
+        view.findViewById<View>(id.theme_purple)?.setOnClickListener { applyTheme(THEME_PURPLE); dialog.dismiss() }
+        view.findViewById<View>(id.theme_pink)?.setOnClickListener {
+
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    // ════ 公告/反馈 ════
+
+    private fun showAnnouncementDialog(ann: AnnouncementManager.Announcement) {
+        val view = layoutInflater.inflate(layout.dialog_announcement, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        view.findViewById<TextView>(id.tv_announcement_title)?.text = ann.title
+        view.findViewById<TextView>(id.tv_announcement_content)?.text = ann.content
+        view.findViewById<View>(id.btn_announcement_ok)?.setOnClickListener { dialog.dismiss() }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+        dialog.show()
+
+    }
+
+    private fun sendFeedback() {
+        val view = layoutInflater.inflate(layout.dialog_feedback, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        view.findViewById<View>(id.btn_feedback_cancel)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_feedback_submit)?.setOnClickListener {
+            val content = view.findViewById<EditText>(id.et_feedback_content)?.text?.toString() ?: ""
+            if (content.isNotBlank()) {
+
+                dialog.dismiss()
+            }
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    // ════ 导入 ════
+
+    private fun showImportDialog() {
+        val view = layoutInflater.inflate(layout.dialog_import_location, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
+        view.findViewById<View>(id.btn_import_cancel)?.setOnClickListener { dialog.dismiss() }
+        view.findViewById<View>(id.btn_import_confirm)?.setOnClickListener {
+            val code = view.findViewById<EditText>(id.et_import_code)?.text?.toString() ?: ""
+            if (code.isNotBlank()) {
+
+                dialog.dismiss()
+            }
+        }
+        DialogStyleHelper.styleDialog(dialog)
+        dialog.show()
+
+    }
+
+    private fun handleSelectedImportFile(uri: Uri) {
+        pendingImportFilePath = uri.toString()
+
+    }
+
+    private fun captureCurrentLocation() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            checkAndRequestPermissions()
+            return
+        }
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        try {
+            val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            if (loc != null) {
+            }
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    // ════ 兼容方法 ════
+
+    public fun onModeSelected(view: View) {
+        val newMode = if (view.id == id.btn_mode_root) "root" else "noroot"
+        if (newMode == currentMode) return
+        if (isSimulating) stopSimulation()
+        currentMode = newMode
+        getSharedPreferences("location_config", Context.MODE_PRIVATE)
+            .edit().putString("sim_mode", newMode).apply()
+        syncModeUI()
+        val modeLabel = if (currentMode == "root") "Root 模式" else "NoRoot 模式"
+        if (currentMode == "root") showRootModeHintDialog()
+        else if (!isMockLocationApp()) showNoRootModeHintDialog()
+    }
+
+    private fun showRootModeHintDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Root 模式提示")
+            .setMessage("Root 模式需要设备已获取 Root 权限方可使用")
+            .setPositiveButton("确定", null)
+            .let { val d = it.create(); DialogStyleHelper.styleDialog(d); d }.show()
+
+    }
+
+    private fun showNoRootModeHintDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("NoRoot 模式提示")
+            .setMessage("NoRoot 模式无需 Root 权限，请确保在开发者选项中开启了「允许模拟位置」")
+            .setPositiveButton("去设置") { _, _ ->
+                startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+            }
+            .setNegativeButton("取消", null)
+            .let { val d = it.create(); DialogStyleHelper.styleDialog(d); d }.show()
+
+    }
+
+    private fun isMockLocationApp(): Boolean = false
+
+    private fun handleProductClick(productId: String) {
+        when (productId) {
+            "vip" -> showVipCenterDialog()
+            "share" -> shareApp()
+        }
+    }
+}

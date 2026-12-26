@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 抽屉分区标题：功能区 -->
+    <item
+        android:enabled="false"
+        android:checkable="false"
+        android:title="功能区" />
+
+    <!-- 会员中心（点击进入会员页；未登录时内含登录入口，已登录时为「退出登录 / 切换账号」 -->
+    <item
+        android:id="@+id/nav_vip"
+        android:icon="@android:drawable/ic_menu_preferences"
+        android:title="会员中心" />
+
+    <!-- 子分区：核心模拟 -->
+    <item
+        android:enabled="false"
+        android:checkable="false"
+        android:title="核心模拟" />
+
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_location_sim"
+            android:icon="@drawable/ic_nav_location"
+            android:title="位置模拟" />
+        <item
+            android:id="@+id/nav_route_sim"
+            android:icon="@drawable/ic_nav_route"
+            android:title="路线模拟" />
+        <item
+            android:id="@+id/nav_wifi_sim"
+            android:icon="@drawable/ic_nav_wifi"
+            android:title="WIFI模拟" />
+        <item
+            android:id="@+id/nav_indep_sim"
+            android:icon="@drawable/ic_nav_indep"
+            android:title="独立模拟" />
+    </group>
+
+    <!-- 子分区：位置信息 -->
+    <item
+        android:enabled="false"
+        android:checkable="false"
+        android:title="位置信息" />
+
+    <group android:id="@+id/group_view">
+        <item
+            android:id="@+id/nav_gps"
+            android:icon="@drawable/ic_nav_gps"
+            android:title="GPS位置" />
+        <item
+            android:id="@+id/nav_basestation"
+            android:icon="@drawable/ic_nav_basestation"
+            android:title="附近基站" />
+        <item
+            android:id="@+id/nav_wifi"
+            android:icon="@drawable/ic_nav_wifi"
+            android:title="附近WiFi" />
+    </group>
+
+    <!-- 子分区：设置 -->
+    <item
+        android:enabled="false"
+        android:checkable="false"
+        android:title="设置" />
+
+    <group android:id="@+id/group_settings">
+        <item
+            android:id="@+id/nav_settings"
+            android:icon="@android:drawable/ic_menu_preferences"
+            android:title="功能设置" />
+        <item
+            android:id="@+id/nav_mode"
+            android:icon="@android:drawable/ic_menu_preferences"
+            android:title="运行模式" />
+        <item
+            android:id="@+id/nav_appearance"
+            android:icon="@drawable/ic_menu_theme"
+            android:title="外观设置" />
+    </group>
+
+    <!-- 子分区：辅助工具 -->
+    <item
+        android:enabled="false"
+        android:checkable="false"
+        android:title="辅助工具" />
+
+    <group android:id="@+id/group_tools">
+        <item
+            android:id="@+id/nav_alarm"
+            android:icon="@drawable/ic_alarm"
+            android:title="闹钟" />
+    </group>
+
+    <!-- 子分区：互动 -->
+    <item
+        android:enabled="false"
+        android:checkable="false"
+        android:title="互动" />
+
+    <group android:id="@+id/group_interact">
+        <item
+            android:id="@+id/nav_update_interval"
+            android:icon="@android:drawable/ic_menu_recent_history"
+            android:title="更新频率" />
+        <item
+            android:id="@+id/nav_more_share"
+            android:icon="@drawable/ic_menu_share"
+            android:title="分享" />
+        <item
+            android:id="@+id/nav_more_feedback"
+            android:icon="@drawable/ic_menu_feedback"
+            android:title="反馈" />
+        <item
+            android:id="@+id/nav_more_report"
+            android:icon="@drawable/ic_menu_report"
+            android:title="举报" />
+        <item
+            android:id="@+id/nav_more_faq"
+            android:icon="@drawable/ic_menu_faq"
+            android:title="常见问题" />
+    </group>
+
+</menu>

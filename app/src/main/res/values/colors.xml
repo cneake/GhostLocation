@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ============================================ -->
+    <!-- 主题色系统 - 动态切换 -->
+    <!-- ============================================ -->
+    
+    <!-- 主题1：赛博青（默认） -->
+    <color name="cyan_primary">#00F0FF</color>
+    <color name="cyan_variant">#00C8D4</color>
+    <color name="cyan_bg">#0D1117</color>
+    <color name="cyan_surface">#161B22</color>
+    <color name="cyan_card">#21262D</color>
+    <color name="cyan_status_bar">#0D1117</color>
+    
+    <!-- 主题2：熔岩橙（付费） -->
+    <color name="orange_primary">#FF6B35</color>
+    <color name="orange_variant">#E85A2A</color>
+    <color name="orange_bg">#1A1A2E</color>
+    <color name="orange_surface">#252540</color>
+    <color name="orange_card">#2F2F4F</color>
+    <color name="orange_status_bar">#1A1A2E</color>
+    
+    <!-- 主题3：霓虹紫（贡献7天） -->
+    <color name="purple_primary">#BD93F9</color>
+    <color name="purple_variant">#A37EE0</color>
+    <color name="purple_bg">#282A36</color>
+    <color name="purple_surface">#44475A</color>
+    <color name="purple_card">#6272A4</color>
+    <color name="purple_status_bar">#282A36</color>
+    
+    <!-- 主题4：玫瑰粉（贡献15天） -->
+    <color name="pink_primary">#FF79C6</color>
+    <color name="pink_variant">#E868B3</color>
+    <color name="pink_bg">#2D1B2E</color>
+    <color name="pink_surface">#3D2B3E</color>
+    <color name="pink_card">#4D3B4E</color>
+    <color name="pink_status_bar">#2D1B2E</color>
+    
+    <!-- ============================================ -->
+    <!-- 动态主题引用（运行时切换） -->
+    <!-- ============================================ -->
+    <color name="theme_primary">@color/cyan_primary</color>
+    <color name="theme_primary_variant">@color/cyan_variant</color>
+    <color name="theme_on_primary">#000000</color>
+    <color name="theme_secondary">@color/cyan_primary</color>
+    <color name="theme_on_secondary">#000000</color>
+    <color name="theme_status_bar">@color/cyan_status_bar</color>
+    
+    <!-- 主题色透明度变体 -->
+    <color name="theme_primary_20">#3300F0FF</color>
+    <color name="white_20">#33FFFFFF</color>
+    
+    <!-- ============================================ -->
+    <!-- 基础颜色（DayNight：values = 浅色模式） -->
+    <!-- ============================================ -->
+    <color name="bg_dark">#F4F6F9</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="card">#EDF1F6</color>
+    
+    <!-- 文字颜色 -->
+    <color name="text_primary">#1F2328</color>
+    <color name="text_secondary">#57606A</color>
+    <color name="text_disabled">#8B949E</color>
+    
+    <!-- 功能色 -->
+    <color name="success">#238636</color>
+    <color name="error">#F85149</color>
+    <color name="warning">#F0883E</color>
+    <color name="info">#58A6FF</color>
+    <color name="green_accent">#3FB950</color>
+    <color name="red_primary">#F85149</color>
+    
+    <!-- Switch 轨道未选中色 -->
+    <color name="switch_track_off">#4057606A</color>
+
+    <!-- 导航抽屉强调色：浅色下用深青（白底可读，避免霓虹青刺眼），深色下用主题青 -->
+    <color name="nav_accent">#00695C</color>
+    <color name="nav_accent_20">#3300695C</color>
+    <!-- 分区标题方框底（浅色） -->
+    <color name="nav_section_bg">#E4E9EF</color>
+    
+    <!-- 旧版兼容（逐步迁移） -->
+    <color name="cyan">#00F0FF</color>
+    <color name="purple">#A855F7</color>
+    <color name="teal_primary">#00897B</color>
+    <color name="teal_dark">#00695C</color>
+    <color name="teal_light">#4DB6AC</color>
+    <color name="teal_text">#FFFFFF</color>
+    <color name="orange_light">#FF9E80</color>
+    <color name="accent">#00F0FF</color>
+    <color name="border">#D0D7DE</color>
+    <color name="divider">#E2E6EB</color>
+    <color name="cyan_dim">#1A3A4A</color>
+</resources>

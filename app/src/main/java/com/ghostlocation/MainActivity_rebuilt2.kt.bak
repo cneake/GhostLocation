@@ -1,0 +1,121 @@
+package com.ghostlocation
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.*
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.*
+import android.widget.AdapterView.OnItemSelectedListener
+import androidx.activity.result.ActivityResultLauncher
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.*
+import java.io.File
+import com.ghostlocation.R.*
+import com.ghostlocation.R.id.*
+import com.ghostlocation.R.layout.*
+import com.ghostlocation.R.style.*
+
+@Suppress("UNUSED_PARAMETER")
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val PREF_THEME = "user_theme"
+        private const val TAG = "MainActivity"
+        const val THEME_CYAN = "cyan"
+        const val THEME_ORANGE = "orange"
+        const val THEME_PINK = "pink"
+        const val THEME_PURPLE = "purple"
+    }
+
+    // 静态字段
+    private var currentMode: String = "noroot"
+    private var isSimulating: Boolean = false
+    private var importDialog: AlertDialog? = null
+    private var pendingImportFilePath: String? = null
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    // UI 控件（lateinit）
+    private lateinit var emptyHistoryHint: TextView
+    private lateinit var historyListContainer: LinearLayout
+    private lateinit var importBtnConfirm: Button
+    private lateinit var importTvFile: TextView
+
+    // Activity Result Launchers
+    private lateinit var openDocumentLauncher: ActivityResultLauncher<Intent>
+    private lateinit var mapPickerLauncher: ActivityResultLauncher<Intent>
+    private lateinit var permissionLauncher: ActivityResultLauncher<Map<String, Boolean>>
+
+    // BroadcastReceiver
+    private val mockErrorReceiver = MockErrorReceiver()
+    private inner class MockErrorReceiver : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val error = intent.getStringExtra("error") ?: return
+            Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(layout.activity_main)
+        UserManager.init(this)
+        NativeInjector.init(this)
+        setupLaunchers()
+        initViews()
+
+        if (SetupWizard.needsSetup(this)) {
+            SetupWizard.startWizard(this) { refreshAll() }
+        } else {
+            refreshAll()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatus()
+        checkServiceStatus()
+        checkPaidStatus()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try { unregisterReceiver(mockErrorReceiver) } catch (_: Exception) { }
+    }
+
+    private fun Companion() {
+        // TODO: implement
+    }
+
+    private fun PREF_THEME() {
+        // TODO: implement
+    }
+
+    private fun TAG() {
+        // TODO: implement
+    }
+
+    private fun btnModeNoRoot() {
+        // TODO: implement
+    }
+
+    private fun btnModeRoot() {
+        // TODO: implement
+    }
+
+    private fun btnToggleSimulation() {
+        // TODO: implement
+    }
+
+    private fun onModeSelected(p0: android.view.View) {
+        // TODO: implement
+    }
+
+}

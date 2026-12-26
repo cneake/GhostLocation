@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="20dp"
+    android:paddingBottom="16dp"
+    android:background="@color/card">
+
+    <!-- 标题 -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="采集位置"
+        android:textColor="@color/teal_primary"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="16dp" />
+
+    <!-- 采集方式 -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="采集方式"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:layout_marginBottom="10dp" />
+
+    <RadioGroup
+        android:id="@+id/rg_collect_mode"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="16dp">
+
+        <RadioButton
+            android:id="@+id/rb_gps"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:text="采集GPS"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:checked="true"
+            android:button="@null"
+            android:drawableEnd="@drawable/rb_selector"
+            android:paddingHorizontal="12dp"
+            android:gravity="center_vertical"
+            android:background="@drawable/rb_bg" />
+
+        <RadioButton
+            android:id="@+id/rb_cell"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:text="采集基站"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:button="@null"
+            android:drawableEnd="@drawable/rb_selector"
+            android:paddingHorizontal="12dp"
+            android:gravity="center_vertical"
+            android:background="@drawable/rb_bg"
+            android:layout_marginTop="6dp" />
+
+        <RadioButton
+            android:id="@+id/rb_wifi"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:text="采集WIFI"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:button="@null"
+            android:drawableEnd="@drawable/rb_selector"
+            android:paddingHorizontal="12dp"
+            android:gravity="center_vertical"
+            android:background="@drawable/rb_bg"
+            android:layout_marginTop="6dp" />
+    </RadioGroup>
+
+    <!-- 名称 -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="名称"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:layout_marginBottom="6dp" />
+
+    <EditText
+        android:id="@+id/et_collect_name"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:hint="输入名称（可选）"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_secondary"
+        android:background="@color/surface"
+        android:paddingHorizontal="12dp"
+        android:inputType="text"
+        android:singleLine="true"
+        android:layout_marginBottom="20dp" />
+
+    <!-- 按钮 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_collect_cancel"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:text="取消"
+            android:textSize="14sp"
+            android:backgroundTint="@color/surface"
+            android:textColor="@color/text_primary"
+            android:layout_marginEnd="10dp" />
+
+        <Button
+            android:id="@+id/btn_collect_start"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:text="开始采集"
+            android:textSize="14sp"
+            android:backgroundTint="@color/teal_primary"
+            android:textColor="@color/text_primary" />
+    </LinearLayout>
+
+</LinearLayout>

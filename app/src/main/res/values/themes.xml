@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 全局应用主题（DayNight：跟随 AppCompat night mode 切换深浅） -->
+    <style name="Theme.GhostLocation" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:colorBackground">@color/bg_dark</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorSurfaceVariant">@color/card</item>
+        <item name="colorPrimary">@color/theme_primary</item>
+        <item name="colorOnPrimary">@color/theme_on_primary</item>
+        <item name="colorSecondary">@color/theme_secondary</item>
+        <item name="colorOnSecondary">@color/theme_on_secondary</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:statusBarColor">@color/theme_status_bar</item>
+        <item name="android:navigationBarColor">@color/bg_dark</item>
+        
+        <!-- 对话框按钮配色（三个按钮全部覆盖，禁止走 Material3 默认深紫文字按钮） -->
+        <item name="buttonBarPositiveButtonStyle">@style/DialogBtn.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogBtn.Negative</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogBtn.Neutral</item>
+    </style>
+
+    <!-- 对话框主题 -->
+    <style name="Theme.GhostLocation.Dialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:background">@color/card</item>
+        <item name="colorPrimary">@color/theme_primary</item>
+        <item name="colorSurface">@color/card</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="textColorAlertDialogListItem">@color/text_primary</item>
+        <item name="android:textColorAlertDialogListItem">@color/text_primary</item>
+        <item name="buttonBarPositiveButtonStyle">@style/DialogBtn.Positive</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogBtn.Negative</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogBtn.Neutral</item>
+    </style>
+
+    <!-- 对话框确定按钮：青底白字实体按钮（对齐摇杆弹窗样式） -->
+    <style name="DialogBtn.Positive" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/bg_dialog_btn_primary</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:minHeight">38dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:layout_marginStart">6dp</item>
+    </style>
+
+    <!-- 对话框中性按钮：灰底灰字实体按钮 -->
+    <style name="DialogBtn.Neutral" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/bg_dialog_btn_secondary</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:minHeight">38dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:layout_marginStart">6dp</item>
+    </style>
+
+    <!-- 闹钟星期选择小圆钮 -->
+    <style name="AlarmDayToggle" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">2dp</item>
+        <item name="android:layout_marginEnd">2dp</item>
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+    </style>
+
+    <!-- 抽屉菜单项圆角方框 -->
+    <style name="NavItemShape">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+
+    <!-- 对话框取消按钮：灰底灰字实体按钮（对齐摇杆弹窗样式） -->
+    <style name="DialogBtn.Negative" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/bg_dialog_btn_secondary</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:minHeight">38dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:layout_marginStart">6dp</item>
+    </style>
+</resources>

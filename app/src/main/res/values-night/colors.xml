@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式（night qualifier）：覆盖背景/卡片/文字，强调色保持青色 -->
+    <color name="bg_dark">#0D1117</color>
+    <color name="surface">#161B22</color>
+    <color name="card">#21262D</color>
+
+    <color name="text_primary">#E6EDF3</color>
+    <color name="text_secondary">#8B949E</color>
+    <color name="text_disabled">#6E7681</color>
+
+    <color name="border">#30363D</color>
+    <color name="divider">#21262D</color>
+
+    <!-- Switch 轨道未选中色（深色模式） -->
+    <color name="switch_track_off">#406E7681</color>
+
+    <!-- 导航抽屉强调色：深色下用主题青 -->
+    <color name="nav_accent">@color/theme_primary</color>
+    <color name="nav_accent_20">@color/theme_primary_20</color>
+    <!-- 分区标题方框底（深色） -->
+    <color name="nav_section_bg">#161B22</color>
+</resources>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp">
+
+    <!-- 闹钟图标 -->
+    <ImageView
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_marginBottom="24dp"
+        android:contentDescription="闹钟"
+        android:src="@drawable/ic_alarm"
+        app:tint="@color/theme_primary"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+    <!-- 时间 -->
+    <TextView
+        android:id="@+id/reminder_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="00:00"
+        android:textColor="@color/text_primary"
+        android:textSize="72sp"
+        android:textStyle="bold" />
+
+    <!-- 用户自定义提醒文案 -->
+    <TextView
+        android:id="@+id/reminder_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:text="闹钟提醒"
+        android:textColor="@color/theme_primary"
+        android:textSize="20sp" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- 稍后提醒 -->
+    <Button
+        android:id="@+id/btn_reminder_snooze"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/btn_reminder_secondary"
+        android:text="稍后 5 分钟"
+        android:textColor="@color/text_secondary"
+        android:textSize="16sp" />
+
+    <!-- 关闭 -->
+    <Button
+        android:id="@+id/btn_reminder_dismiss"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@drawable/btn_reminder_primary"
+        android:text="关闭"
+        android:textColor="#000000"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+</LinearLayout>

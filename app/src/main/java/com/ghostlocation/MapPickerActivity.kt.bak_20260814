@@ -1,0 +1,398 @@
+package com.ghostlocation
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+
+/**
+ * 选点位地图页（WebView + Leaflet）
+ * 瓦片：高德 Web 瓦片，逆地理：Nominatim
+ */
+class MapPickerActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+    private lateinit var tvCoords: TextView
+    private lateinit var tvAddress: TextView
+    private lateinit var searchBar: LinearLayout
+    private lateinit var etSearch: EditText
+
+    private var selectedLat: Double = 0.0
+    private var selectedLng: Double = 0.0
+    private var selectedAddress: String = ""
+
+    companion object {
+        const val EXTRA_LAT = "extra_lat"
+        const val EXTRA_LNG = "extra_lng"
+        const val EXTRA_ADDR = "extra_addr"
+        const val REQUEST_CODE = 1001
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_map_picker)
+
+        initViews()
+        initWebView()
+        initListeners()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 每次切回页面时，同步模拟位置到地图（防止切窗口后位置被真实 GPS 覆盖）
+        if (::webView.isInitialized) {
+            syncMockLocationToMap()
+        }
+    }
+
+    /** 同步当前模拟位置到地图中心 */
+    private fun syncMockLocationToMap() {
+        val cfgPrefs = getSharedPreferences("location_config", Context.MODE_PRIVATE)
+        val isSimulating = cfgPrefs.getBoolean("enabled", false)
+        val mockLat = cfgPrefs.getFloat("lat", 0f).toDouble()
+        val mockLng = cfgPrefs.getFloat("lng", 0f).toDouble()
+        if (isSimulating && mockLat != 0.0 && mockLng != 0.0) {
+            webView.evaluateJavascript("window.centerTo($mockLat,$mockLng,14)", null)
+        }
+    }
+
+    private fun initViews() {
+        webView = findViewById(R.id.web_view)
+        tvCoords = findViewById(R.id.tv_selected_coords)
+        tvAddress = findViewById(R.id.tv_selected_address)
+        searchBar = findViewById(R.id.search_bar)
+        etSearch = findViewById(R.id.et_search)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun initWebView() {
+        webView.apply {
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowFileAccess = true
+                loadWithOverviewMode = true
+                useWideViewPort = true
+                builtInZoomControls = false
+                displayZoomControls = false
+                // 允许 HTTPS 降级 HTTP（高德瓦片是 HTTP）
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                    mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                }
+            }
+            webChromeClient = WebChromeClient()
+            webViewClient = object : android.webkit.WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    // 页面加载完成后：GPS → 上次选中 → 主动请求 GPS → 北京兜底
+                    centerToCurrentOrLast()
+                }
+            }
+            // JavaScript 接口：网页回调 Android
+            addJavascriptInterface(MapJSInterface(), "AndroidInterface")
+            // 加载 assets 里的 map.html
+            loadUrl("file:///android_asset/map.html")
+        }
+    }
+
+    /** 页面加载完成后居中：模拟位置 → 上次选中位置 → GPS真实 → 北京兜底 */
+    @SuppressLint("MissingPermission")
+    private fun centerToCurrentOrLast() {
+        // 最高优先级：正在模拟的位置（从 location_config 读）
+        val cfgPrefs = getSharedPreferences("location_config", Context.MODE_PRIVATE)
+        val isSimulating = cfgPrefs.getBoolean("enabled", false)
+        val mockLat = cfgPrefs.getFloat("lat", 0f).toDouble()
+        val mockLng = cfgPrefs.getFloat("lng", 0f).toDouble()
+        if (isSimulating && mockLat != 0.0 && mockLng != 0.0) {
+            webView.evaluateJavascript("window.centerTo($mockLat,$mockLng,14)", null)
+            return
+        }
+        // 其次：上次选中的保存位置
+        val last = LocationStorage.getCurrentLocation(this)
+        if (last != null && last.latitude != 0.0) {
+            webView.evaluateJavascript("window.centerTo(${last.latitude},${last.longitude},14)", null)
+            return
+        }
+        // 再次：真实 GPS（作为兜底，不干扰模拟场景）
+        val lm = getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        val gpsLoc = lm.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+        val netLoc = lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+        val loc = gpsLoc ?: netLoc
+        if (loc != null) {
+            webView.evaluateJavascript("window.centerTo(${loc.latitude},${loc.longitude},14)", null)
+            return
+        }
+        // 最后：主动请求一次 GPS
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            lm.requestSingleUpdate(android.location.LocationManager.GPS_PROVIDER, object : android.location.LocationListener {
+                override fun onLocationChanged(l: android.location.Location) {
+                    webView.evaluateJavascript("window.centerTo(${l.latitude},${l.longitude},14)", null)
+                    lm.removeUpdates(this)
+                }
+                override fun onProviderEnabled(p: String) {}
+                override fun onProviderDisabled(p: String) {}
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(p: String?, s: Int, extras: Bundle?) {}
+            }, Looper.getMainLooper())
+        }
+    }
+
+    private fun initListeners() {
+        // 返回
+        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
+
+        // 搜索按钮
+        findViewById<View>(R.id.btn_search).setOnClickListener {
+            searchBar.visibility = View.VISIBLE
+            etSearch.requestFocus()
+        }
+
+        // 关闭搜索
+        findViewById<View>(R.id.btn_search_close).setOnClickListener {
+            searchBar.visibility = View.GONE
+            etSearch.setText("")
+        }
+
+        // 搜索输入确认（Android 端请求，避免 WebView 跨域/CORS 问题）
+        findViewById<View>(R.id.btn_search_confirm).setOnClickListener {
+            val query = etSearch.text.toString().trim()
+            if (query.isNotEmpty()) {
+                searchBar.visibility = View.GONE
+                doSearch(query)
+            }
+        }
+
+        // 定位按钮
+        findViewById<View>(R.id.fab_locate).setOnClickListener {
+            webView.loadUrl("javascript: if(navigator.geolocation){navigator.geolocation.getCurrentPosition(p=>{map.setView([p.coords.latitude,p.coords.longitude],16);map.fire('click',{latlng:L.latLng(p.coords.latitude,p.coords.longitude)});}); }")
+        }
+
+        // 确认按钮
+        findViewById<View>(R.id.btn_confirm).setOnClickListener {
+            if (selectedLat == 0.0 && selectedLng == 0.0) {
+                Toast.makeText(this, "请先在地图上点击选点", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val intent = Intent().apply {
+                putExtra(EXTRA_LAT, selectedLat)
+                putExtra(EXTRA_LNG, selectedLng)
+                putExtra(EXTRA_ADDR, selectedAddress)
+            }
+            setResult(RESULT_OK, intent)
+            finish()
+        }
+
+        // 地图源切换 chips（6个）
+        val chips = listOf(
+            R.id.chip_gaode_vec to 0,
+            R.id.chip_gaode_sat to 1,
+            R.id.chip_qq_vec to 2,
+            R.id.chip_qq_sat to 3,
+            R.id.chip_baidu to 4,
+            R.id.chip_osm to 5
+        )
+        chips.forEach { (chipId, index) ->
+            findViewById<View>(chipId).setOnClickListener {
+                webView.evaluateJavascript("switchTileSource($index)", null)
+                chips.forEach { (id, _) ->
+                    findViewById<View>(id).isSelected = (id == chipId)
+                }
+                Toast.makeText(this, "已切换", Toast.LENGTH_SHORT).show()
+            }
+        }
+        findViewById<View>(R.id.chip_gaode_vec).isSelected = true
+    }
+
+    /** 网页调用的 JavaScript 接口 */
+    inner class MapJSInterface {
+        @JavascriptInterface
+        fun onLocationSelected(lat: String, lng: String, addr: String, gcjLat: String, gcjLng: String) {
+            runOnUiThread {
+                val wgsLat = lat.toDoubleOrNull() ?: return@runOnUiThread
+                val wgsLng = lng.toDoubleOrNull() ?: return@runOnUiThread
+                selectedLat = wgsLat
+                selectedLng = wgsLng
+                selectedAddress = addr
+                tvCoords.text = "坐标: $lat, $lng"
+                tvAddress.text = addr.ifEmpty { "未找到地址" }
+                tvAddress.visibility = View.VISIBLE
+                // 弹坐标预览确认弹窗
+                showConfirmPickDialog(lat, lng, gcjLat, gcjLng, addr)
+            }
+        }
+    }
+
+    /** 地图点击后弹出坐标预览确认弹窗（免费/付费均可使用） */
+    private fun showConfirmPickDialog(wgsLat: String, wgsLng: String, gcjLat: String, gcjLng: String, address: String) {
+        val msg = buildString {
+            appendLine("WGS-84 坐标:")
+            appendLine("  $wgsLat, $wgsLng")
+            appendLine()
+            appendLine("GCJ-02 坐标:")
+            appendLine("  $gcjLat, $gcjLng")
+            if (address.isNotEmpty()) {
+                appendLine()
+                appendLine("地址: $address")
+            }
+        }
+        val dialog = AlertDialog.Builder(this, R.style.Theme_GhostLocation_Dialog)
+            .setTitle("📍 确认拾取坐标")
+            .setMessage(msg)
+            .setPositiveButton("确认拾取") { _, _ ->
+                showAddLocationDialog(wgsLat.toDoubleOrNull() ?: 0.0, wgsLng.toDoubleOrNull() ?: 0.0, address)
+            }
+            .setNegativeButton("取消", null)
+            .create()
+        dialog.setOnShowListener {
+            forceWhiteButton(dialog, AlertDialog.BUTTON_POSITIVE)
+            forceWhiteButton(dialog, AlertDialog.BUTTON_NEGATIVE)
+        }
+        dialog.show()
+    }
+
+    /** 强制弹窗按钮文字为白色加粗（避免主题色不生效） */
+    private fun forceWhiteButton(dialog: AlertDialog, which: Int) {
+        val btn = dialog.getButton(which) ?: return
+        btn.setTextColor(android.graphics.Color.WHITE)
+        btn.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        btn.textSize = 16f
+        btn.setShadowLayer(10f, 0f, 0f, android.graphics.Color.WHITE)
+    }
+
+    /** 地图点击后弹出添加位置确认弹窗 */
+    private fun showAddLocationDialog(lat: Double, lng: Double, address: String) {
+        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_add_location, null)
+        val etName = dialogView.findViewById<EditText>(R.id.et_name)
+        val etLat = dialogView.findViewById<EditText>(R.id.et_lat)
+        val etLng = dialogView.findViewById<EditText>(R.id.et_lng)
+
+        // 预填经纬度
+        etLat.setText(String.format("%.6f", lat))
+        etLng.setText(String.format("%.6f", lng))
+        etLat.setTextColor(ContextCompat.getColor(this, R.color.cyan))
+        etLng.setTextColor(ContextCompat.getColor(this, R.color.cyan))
+        // 预填地址为名称默认值
+        if (address.isNotEmpty()) {
+            etName.setText(address)
+        }
+
+        val dialog = AlertDialog.Builder(this, R.style.Theme_GhostLocation_Dialog)
+            .setTitle("添加位置")
+            .setView(dialogView)
+            .setPositiveButton("保存") { _, _ ->
+                val name = etName.text.toString().trim()
+                    .ifEmpty { address.ifEmpty { "地图位置" } }
+                // 坐标已确认直接用，无需再读输入
+                val intent = Intent().apply {
+                    putExtra(EXTRA_LAT, lat)
+                    putExtra(EXTRA_LNG, lng)
+                    putExtra(EXTRA_ADDR, address)
+                }
+                setResult(RESULT_OK, intent)
+                finish()
+            }
+            .setNegativeButton("取消", null)
+            .create()
+
+        dialogView.findViewById<Button>(R.id.et_lat).setOnClickListener {
+            // 经纬度字段改为可编辑（点击即允许用户微调）
+        }
+
+        dialog.setOnShowListener {
+            forceWhiteButton(dialog, AlertDialog.BUTTON_POSITIVE)
+            forceWhiteButton(dialog, AlertDialog.BUTTON_NEGATIVE)
+        }
+        dialog.show()
+    }
+
+    private fun doSearch(query: String) {
+        Toast.makeText(this, "搜索中: $query", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                // 高德地理编码 API（Web服务 Key）
+                val gdUrl = "https://restapi.amap.com/v3/geocode/geo?address=" +
+                        java.net.URLEncoder.encode(query, "UTF-8") +
+                        "&output=JSON&key=ab7ca02c8bff05b28c38a9a0e308d7f0"
+                val req = okhttp3.Request.Builder()
+                    .url(gdUrl)
+                    .header("User-Agent", "GhostLocation/1.0")
+                    .build()
+                val resp = okhttp3.OkHttpClient().newCall(req).execute()
+                val body = resp.body?.string() ?: ""
+                android.util.Log.d("MapPicker", "高德响应: $body")
+                
+                if (!resp.isSuccessful || body.isEmpty()) {
+                    runOnUiThread { Toast.makeText(this, "搜索请求失败", Toast.LENGTH_SHORT).show() }
+                    return@Thread
+                }
+                
+                val json = org.json.JSONObject(body)
+                if (json.optString("status") != "1") {
+                    runOnUiThread { Toast.makeText(this, "搜索失败: ${json.optString("info")}", Toast.LENGTH_SHORT).show() }
+                    return@Thread
+                }
+                
+                val geocodes = json.optJSONArray("geocodes")
+                if (geocodes == null || geocodes.length() == 0) {
+                    runOnUiThread { Toast.makeText(this, "未找到: $query", Toast.LENGTH_SHORT).show() }
+                    return@Thread
+                }
+                
+                val obj = geocodes.getJSONObject(0)
+                val location = obj.optString("location", "")
+                val formattedAddress = obj.optString("formatted_address", query)
+                
+                val parts = location.split(",")
+                val lng = parts.getOrNull(0)?.toDoubleOrNull() ?: 0.0
+                val lat = parts.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+                
+                if (lat == 0.0 || lng == 0.0) {
+                    runOnUiThread { Toast.makeText(this, "坐标解析失败", Toast.LENGTH_SHORT).show() }
+                    return@Thread
+                }
+                
+                runOnUiThread {
+                    webView.evaluateJavascript("centerTo($lat, $lng, 14)", null)
+                    selectedLat = lat
+                    selectedLng = lng
+                    selectedAddress = formattedAddress
+                    tvCoords.text = String.format("坐标: %.6f, %.6f", lat, lng)
+                    tvAddress.text = formattedAddress
+                    Toast.makeText(this, "已定位到: $formattedAddress", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("MapPicker", "搜索异常", e)
+                runOnUiThread { Toast.makeText(this, "搜索失败: ${e.message}", Toast.LENGTH_SHORT).show() }
+            }
+        }.start()
+    }
+
+    override fun onBackPressed() {
+        if (searchBar.visibility == View.VISIBLE) {
+            searchBar.visibility = View.GONE
+            etSearch.setText("")
+            return
+        }
+        super.onBackPressed()
+    }
+}

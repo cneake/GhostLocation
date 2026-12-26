@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">位置精灵</string>
+    <string name="select_location">选择模拟位置</string>
+    <string name="current_location">当前模拟位置</string>
+    <string name="not_set">未设置</string>
+    <string name="enable_module">启用模块</string>
+    <string name="module_enabled">模块已启用</string>
+    <string name="module_disabled">模块未启用，请在 LSPosed 中激活</string>
+    <string name="select_target_app">选择目标应用</string>
+    <string name="status_active">运行中</string>
+    <string name="status_inactive">已停止</string>
+    <string name="search_location">搜索地点…</string>
+    <string name="latitude">纬度</string>
+    <string name="longitude">经度</string>
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
+    <string name="save">保存</string>
+    <string name="open_lsposed">打开 LSPosed</string>
+    <string name="open_settings">打开设置</string>
+    <string name="a11y_keepalive_desc">仅监听应用窗口切换事件，用于在打开其他应用时维持虚拟定位持续推送（不需要读取屏幕内容）。</string>
+</resources>

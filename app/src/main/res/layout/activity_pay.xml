@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/bg_dark">
+
+    <!-- 顶栏 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:background="@color/orange_primary"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="8dp">
+
+        <ImageView
+            android:id="@+id/btn_back"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/ic_menu"
+            android:background="?selectableItemBackgroundBorderless"
+            android:padding="10dp"
+            android:tint="@color/text_primary"
+            android:contentDescription="返回" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="开通会员"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:gravity="center" />
+
+        <View
+            android:layout_width="44dp"
+            android:layout_height="44dp" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- 当前状态 / 剩余试用 -->
+            <TextView
+                android:id="@+id/tv_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="正在查询会员状态..."
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                android:gravity="center"
+                android:padding="12dp"
+                android:layout_marginBottom="16dp" />
+
+            <!-- 套餐列表（动态渲染：进入页面后从服务端拉取 ghost 家族全部档位，
+                 后台增/删/改档位、价格、促销，App 全自动跟随，无需发版） -->
+            <LinearLayout
+                android:id="@+id/plan_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_plan_loading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="正在加载套餐价格..."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:gravity="center"
+                    android:padding="12dp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_pay"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="立即开通 ¥19.9"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:backgroundTint="@color/orange_primary"
+                android:textColor="@color/text_primary"
+                android:layout_marginTop="16dp" />
+
+            <!-- 二维码区 -->
+            <LinearLayout
+                android:id="@+id/qr_area"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:visibility="gone"
+                android:layout_marginTop="20dp">
+
+                <ImageView
+                    android:id="@+id/iv_qr"
+                    android:layout_width="240dp"
+                    android:layout_height="240dp"
+                    android:background="@android:color/white"
+                    android:padding="8dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="请使用微信扫码支付"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:gravity="center"
+                    android:layout_marginTop="12dp" />
+
+                <TextView
+                    android:id="@+id/tv_order_no"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:gravity="center"
+                    android:layout_marginTop="4dp" />
+
+                <ProgressBar
+                    android:id="@+id/pb_polling"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginTop="12dp" />
+            </LinearLayout>
+
+            <!-- 手动激活（服务端回调未生效时备用）：已实际支付但客户端未识别时使用 -->
+            <TextView
+                android:id="@+id/tv_force_activate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="已支付但显示未激活？点击手动激活"
+                android:textColor="@color/orange_light"
+                android:textSize="13sp"
+                android:gravity="center"
+                android:padding="14dp"
+                android:layout_marginTop="8dp"
+                android:background="?selectableItemBackground" />
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

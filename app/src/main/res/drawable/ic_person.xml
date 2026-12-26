@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 人形图标（头 + 肩） -->
+    <path
+        android:fillColor="#7A7A92"
+        android:pathData="M12,12c2.8,0 5,-2.2 5,-5s-2.2,-5 -5,-5 -5,2.2 -5,5 2.2,5 5,5zM12,14.5c-3.4,0 -10,1.7 -10,5.1V22h20v-2.4c0,-3.4 -6.6,-5.1 -10,-5.1z" />
+</vector>

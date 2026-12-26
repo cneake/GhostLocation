@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 选中项：强调色 20% 填充，形成圆角方框 -->
+    <item android:color="@color/nav_accent_20" android:state_checked="true" />
+    <!-- 分区标题（禁用项）：浅色方框底，替代原先的灰色「线条」 -->
+    <item android:color="@color/nav_section_bg" android:state_enabled="false" />
+    <!-- 普通菜单项：透明 -->
+    <item android:color="@android:color/transparent" />
+</selector>

@@ -1,0 +1,9 @@
+GhostLocation 试用计数插件 (ghostlocation-trial)
+构建来源目录: D:\GhostLocation\wordpress-plugin\ghostlocation-trial
+插件版本: 1.2.0
+变更说明: 新增设备级自定义拉黑提示输入框（拉黑时可填本设备专属提示，覆盖设置页全局提示）。
+数据表新增: wp_gl_trials.blocked_message (VARCHAR 255, NULL)
+Git commit: unknown（D 盘 .git 引用残缺，无法本地解析；见 README 说明）
+构建时间: 2026-08-21 15:42:28
+构建机: Windows (Administrator)
+说明: 本 zip 由工作目录 D:\GhostLocation 打包，用于与旧副本 E:\GhostLocation 区分。

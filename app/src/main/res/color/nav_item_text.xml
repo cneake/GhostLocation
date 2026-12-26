@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 选中：强调色 -->
+    <item android:color="@color/nav_accent" android:state_checked="true" />
+    <!-- 分区标题（禁用项）：与正常菜单项同色，保证「副标题」与「菜单按钮」一致 -->
+    <item android:color="@color/text_primary" android:state_enabled="false" />
+    <!-- 默认：主文字色 -->
+    <item android:color="@color/text_primary" />
+</selector>

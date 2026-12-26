@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark">
+
+    <!-- 顶部标题栏 -->
+    <LinearLayout
+        android:id="@+id/top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/teal_primary"
+        android:paddingHorizontal="8dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageView
+            android:id="@+id/btn_back"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@drawable/ic_arrow_back"
+            android:background="?selectableItemBackgroundBorderless"
+            android:padding="8dp"
+            android:contentDescription="返回"
+            app:tint="@color/text_primary" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="选择位置"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:gravity="center" />
+
+        <ImageView
+            android:id="@+id/btn_search"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:src="@android:drawable/ic_menu_search"
+            android:background="?selectableItemBackgroundBorderless"
+            android:padding="8dp"
+            android:contentDescription="搜索"
+            app:tint="@color/text_primary" />
+    </LinearLayout>
+
+    <!-- 搜索栏 -->
+    <LinearLayout
+        android:id="@+id/search_bar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@color/teal_primary"
+        android:paddingHorizontal="8dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/top_bar">
+
+        <EditText
+            android:id="@+id/et_search"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:hint="搜索城市、地点、POI..."
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:background="@color/surface"
+            android:paddingHorizontal="12dp"
+            android:inputType="text"
+            android:imeOptions="actionSearch"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/btn_search_confirm"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="搜索"
+            android:textColor="@color/text_primary"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:background="?selectableItemBackgroundBorderless" />
+
+        <TextView
+            android:id="@+id/btn_search_close"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="取消"
+            android:textColor="@color/text_primary"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:background="?selectableItemBackgroundBorderless" />
+    </LinearLayout>
+
+    <!-- 地图源切换横条 -->
+    <HorizontalScrollView
+        android:id="@+id/source_bar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:scrollbars="none"
+        android:background="@color/surface"
+        app:layout_constraintTop_toBottomOf="@id/search_bar">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="地图源:"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:layout_marginEnd="6dp" />
+
+            <TextView
+                android:id="@+id/chip_gaode_vec"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:text="高德地图"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:background="@drawable/chip_selector"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/chip_gaode_sat"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:text="高德卫星"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:background="@drawable/chip_selector"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/chip_qq_vec"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:text="腾讯地图"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:background="@drawable/chip_selector"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/chip_qq_sat"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:text="高德夜景"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:background="@drawable/chip_selector"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/chip_baidu"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:text="高德注记"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:background="@drawable/chip_selector"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/chip_osm"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:text="百度地图"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:paddingHorizontal="12dp"
+                android:background="@drawable/chip_selector"
+                android:clickable="true"
+                android:focusable="true" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- WebView 地图 -->
+    <WebView
+        android:id="@+id/web_view"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toBottomOf="@id/source_bar"
+        app:layout_constraintBottom_toTopOf="@id/info_bar" />
+
+    <!-- 离线提示条（飞行模式/无网络时显示，说明灰屏原因） -->
+    <TextView
+        android:id="@+id/tv_offline"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="#CC000000"
+        android:gravity="center"
+        android:padding="6dp"
+        android:text="⚠ 飞行模式/离线：仅显示已浏览过的地图区域，未浏览区域为空白"
+        android:textColor="#FFB300"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="@id/web_view"
+        app:layout_constraintStart_toStartOf="@id/web_view"
+        app:layout_constraintTop_toTopOf="@id/web_view" />
+
+    <!-- 中心十字标记 -->
+    <ImageView
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:src="@drawable/ic_map_marker"
+        app:tint="@color/teal_primary"
+        app:layout_constraintTop_toTopOf="@id/web_view"
+        app:layout_constraintBottom_toBottomOf="@id/web_view"
+        app:layout_constraintStart_toStartOf="@id/web_view"
+        app:layout_constraintEnd_toEndOf="@id/web_view"
+        android:contentDescription="标记" />
+
+    <!-- 定位按钮 -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fab_locate"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="12dp"
+        android:src="@drawable/ic_my_location"
+        app:fabSize="mini"
+        app:backgroundTint="@color/card"
+        app:tint="@color/text_primary"
+        app:layout_constraintBottom_toTopOf="@id/info_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:contentDescription="定位" />
+
+    <!-- 底部信息栏 -->
+    <LinearLayout
+        android:id="@+id/info_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@color/card"
+        android:padding="16dp"
+        app:layout_constraintBottom_toTopOf="@id/btn_confirm">
+
+        <TextView
+            android:id="@+id/tv_selected_coords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="坐标: --"
+            android:textColor="@color/teal_primary"
+            android:textSize="14sp"
+            android:fontFamily="monospace"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/tv_selected_address"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="点击地图选择位置"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="* 提示：点击地图取点，确认后返回"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 确认按钮 -->
+    <Button
+        android:id="@+id/btn_confirm"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:text="确认"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:backgroundTint="@color/teal_primary"
+        android:textColor="@color/text_primary"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
